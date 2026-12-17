@@ -12,7 +12,8 @@ Built with **Python**, **Google Gemini API (`google-genai`)**, **Pydantic**, **S
 - **Interactive Web UI:** Clean Streamlit interface to submit tickets, review duplicate likelihood badges, and append new tickets directly to the local vector store.
 - **Automated Unit Tests:** Fast `pytest` suite covering cosine similarity math, Pydantic schema validation, and mocked duplicate ranking (runs offline without spending API tokens).
 
-<img width="1916" height="909" alt="image" src="https://github.com/user-attachments/assets/c04e5fc9-5bed-4152-b5b2-6b46531414fd" />
+<img width="1920" height="887" alt="image" src="https://github.com/user-attachments/assets/0d5efe4e-82fd-4ba8-9733-75e57c316382" />
+
 
 
 ## 🛠 Tech Stack

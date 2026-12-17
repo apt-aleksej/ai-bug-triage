@@ -1,110 +1,135 @@
 import streamlit as st
-
 from src.llm_analyzer import analyze_bug
-from src.vector_store import add_bug, find_similar_bugs, load_store, seed_sample_bugs
+from src.vector_store import find_similar_bugs, add_bug
 
+# 1. Широкий макет на весь экран
 st.set_page_config(
-    page_title="AI Bug Triage & Duplicate Detector",
+    page_title="AI Bug Triage & Duplicate Detection",
     page_icon="🐞",
     layout="wide",
+    initial_sidebar_state="collapsed",
 )
 
-# Ensure sample bugs are indexed on first run
-seed_sample_bugs()
+# 2. Компактные отступы, чтобы всё помещалось в один экран
+st.markdown(
+    """
+    <style>
+        .block-container {
+            padding-top: 1.5rem;
+            padding-bottom: 1rem;
+            padding-left: 2rem;
+            padding-right: 2rem;
+        }
+        h1 { font-size: 1.8rem !important; margin-bottom: 0.2rem !important; }
+        h2, h3 { font-size: 1.15rem !important; margin-top: 0.4rem !important; margin-bottom: 0.3rem !important; }
+        p, li { font-size: 0.9rem !important; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 st.title("🐞 AI Bug Triage & Duplicate Detection")
-st.caption(
-    "Automated defect classification, root-cause hypothesis, and semantic duplicate detection "
-    "powered by Gemini API & Cosine Similarity."
-)
 
-col_input, col_output = st.columns([1, 1], gap="large")
+# 3. Две колонки: слева ввод, справа результат
+col_left, col_right = st.columns([1, 1.35], gap="large")
 
-with col_input:
+with col_left:
     st.subheader("New Bug Report")
+    title = st.text_input(
+        "Bug Title",
+        placeholder="e.g., App crashes with MemoryError when exporting large PDF report",
+    )
     description = st.text_area(
-        "Bug description",
-        height=160,
-        placeholder="Describe what happened, expected vs. actual behavior...",
+        "Description & Stack Trace",
+        height=240,
+        placeholder="Paste steps to reproduce and error logs here...",
     )
-    log_snippet = st.text_area(
-        "Logs / Stack trace (optional)",
-        height=140,
-        placeholder="Paste error logs, HTTP status codes, or traceback...",
+    analyze_btn = st.button(
+        "🚀 Analyze & Check Duplicates",
+        type="primary",
+        use_container_width=True,
     )
-    top_k = st.slider("Number of similar tickets to check", min_value=1, max_value=5, value=3)
 
-    analyze_btn = st.button("Analyze & Check Duplicates", type="primary", use_container_width=True)
-
-with col_output:
-    st.subheader("Triage Results")
-
+with col_right:
     if analyze_btn:
-        if not description.strip():
-            st.warning("Please enter a bug description before running analysis.")
+        if not title.strip() or not description.strip():
+            st.warning("Please enter both a bug title and description.")
         else:
-            with st.spinner("Analyzing with Gemini and searching vector store..."):
+            with st.spinner("Analyzing bug and searching duplicates..."):
                 try:
-                    analysis = analyze_bug(description, log_snippet)
-                    similar = find_similar_bugs(description, log_snippet, top_k=top_k)
-                    st.session_state["last_analysis"] = analysis
-                    st.session_state["last_similar"] = similar
-                    st.session_state["last_desc"] = description
-                    st.session_state["last_log"] = log_snippet
-                except Exception as exc:
-                    st.error(f"Error during triage: {exc}")
+                    full_text = f"{title}\n\n{description}"
+                    analysis = analyze_bug(description=full_text)
+                    duplicates = find_similar_bugs(full_text, top_k=3)
+                    st.session_state["last_result"] = (
+                        analysis,
+                        duplicates,
+                        title,
+                        description,
+                    )
+                except Exception as e:
+                    st.error(f"Error during analysis: {e}")
 
-    if "last_analysis" in st.session_state:
-        analysis = st.session_state["last_analysis"]
-        similar = st.session_state["last_similar"]
+    if "last_result" in st.session_state:
+        analysis, duplicates, saved_title, saved_desc = st.session_state["last_result"]
 
-        st.markdown(f"**Summary:** {analysis.summary}")
+        # Верхняя строка: ключевые метрики в одну линию
         m1, m2, m3 = st.columns(3)
-        m1.metric("Category", analysis.category)
-        m2.metric("Severity", analysis.severity)
-        m3.metric("Suggested Owner", analysis.suggested_owner)
+        m1.metric("Severity", getattr(analysis, "severity", "N/A"))
+        m2.metric("Category", getattr(analysis, "category", "N/A"))
+        m3.metric("Suggested Owner", getattr(analysis, "suggested_owner", "N/A"))
 
-        st.markdown(f"**Severity rationale:** {analysis.severity_rationale}")
-        st.markdown(f"**Root cause hypothesis:** {analysis.root_cause_hypothesis}")
-
-        with st.expander("Draft reproduction steps", expanded=True):
-            steps_md = "\n".join(
-                f"{idx}. {step}"
-                for idx, step in enumerate(analysis.repro_steps, start=1)
-         )
-        st.markdown(steps_md)
-
-        st.divider()
-        st.subheader("Potential Duplicates")
-
-        if not similar:
-            st.info("No bugs indexed yet.")
-        else:
-            for item in similar:
-                score_pct = int(item["similarity"] * 100)
-                badge = "🔴 Likely duplicate" if score_pct >= 80 else ("🟡 Related" if score_pct >= 65 else "🟢 Low match")
-                st.markdown(
-                    f"**{item['id']}** — {item['title']}  \n"
-                    f"`{item['category']}` | `{item['severity']}` | Similarity: **{score_pct}%** ({badge})"
-                )
-
-        st.divider()
-        new_id = st.text_input("Save this ticket to database as ID:", value=f"BUG-{101 + len(load_store())}")
-        if st.button("Add Ticket to Local Store"):
-            add_bug(
-                bug_id=new_id.strip(),
-                title=analysis.summary,
-                description=st.session_state["last_desc"],
-                log=st.session_state["last_log"],
-                category=analysis.category,
-                severity=analysis.severity,
-            )
-            st.success(f"Saved {new_id.strip()} to vector store!")
-
-st.divider()
-with st.expander(f"View indexed bugs ({len(load_store())} total)"):
-    store = load_store()
-    for b in store:
+        # Компактные детали анализа
+        st.markdown(f"**Summary:** {getattr(analysis, 'summary', '')}")
         st.markdown(
-            f"- **{b['id']}** | `{b['category']}` | `{b['severity']}` — {b['title']}"
+            f"**Root Cause Hypothesis:** {getattr(analysis, 'root_cause_hypothesis', '')}"
+        )
+
+        with st.expander("📝 Reproduction Steps & Rationale", expanded=False):
+            rationale = getattr(analysis, "severity_rationale", "")
+            if rationale:
+                st.markdown(f"**Rationale:** {rationale}")
+            steps = getattr(analysis, "reproduction_steps", [])
+            if steps:
+                st.markdown("**Draft Reproduction Steps:**")
+                for i, step in enumerate(steps, 1):
+                    st.markdown(f"{i}. {step}")
+
+        # Таблица дубликатов (ручной Markdown — без конфликтов pandas)
+        st.subheader("🔍 Potential Duplicates")
+        if duplicates:
+            rows = ["| ID | Title | Similarity | Status |", "|---|---|---|---|"]
+            for dup in duplicates:
+                if isinstance(dup, tuple) and len(dup) == 2:
+                    item, score = dup
+                else:
+                    item = dup
+                    score = item.get("score", item.get("similarity", 0.0))
+
+                score_pct = f"{score * 100:.1f}%"
+                badge = (
+                    "🔴 High"
+                    if score >= 0.8
+                    else ("🟡 Medium" if score >= 0.65 else "🟢 Low")
+                )
+                bug_id = item.get("id", "N/A")
+                bug_title = item.get("title", item.get("summary", "Untitled"))
+                rows.append(f"| `{bug_id}` | {bug_title} | **{score_pct}** | {badge} |")
+            st.markdown("\n".join(rows))
+        else:
+            st.info("No similar bugs found in the local store.")
+
+        if st.button("💾 Save Ticket to Local Store", use_container_width=True):
+            try:
+                new_id = add_bug(
+                    title=saved_title,
+                    description=saved_desc,
+                    category=getattr(analysis, "category", "General"),
+                )
+                st.success(f"Saved as `{new_id}`!")
+            except Exception as e:
+                st.error(f"Could not save ticket: {e}")
+    else:
+        st.info(
+            "Enter a bug report on the left and click **Analyze & Check Duplicates** "
+            "to see structured triage results and similar tickets here."
         )

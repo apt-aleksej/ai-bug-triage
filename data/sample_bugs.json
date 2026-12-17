@@ -1,0 +1,82 @@
+[
+  {
+    "id": "BUG-101",
+    "title": "JWT token refresh fails with 401 on mobile client after idle timeout",
+    "category": "API/Backend",
+    "severity": "High",
+    "description": "When the app stays in background for more than 30 minutes, the silent refresh request returns 401 Unauthorized and logs the user out.",
+    "log": "POST /api/v1/auth/refresh -> 401 Unauthorized | TokenExpiredException: Refresh token signature expired at 2026-11-04T09:12:00Z"
+  },
+  {
+    "id": "BUG-102",
+    "title": "PDF export crashes with MemoryError on large monthly reports",
+    "category": "Performance",
+    "severity": "High",
+    "description": "Exporting a monthly telemetry summary with more than 10,000 rows causes the worker to crash and returns HTTP 500 to the browser.",
+    "log": "File 'reports/exporter.py', line 84, in render_pdf -> MemoryError: Unable to allocate 1.4 GiB for PDF buffer"
+  },
+  {
+    "id": "BUG-103",
+    "title": "Search filter resets when sorting table by Date column",
+    "category": "UI",
+    "severity": "Medium",
+    "description": "After typing a keyword in the defect search bar and clicking the Date column header to sort descending, the keyword filter is cleared.",
+    "log": "Frontend console warning: state.filters reset to default on handleSortChange()"
+  },
+  {
+    "id": "BUG-104",
+    "title": "PostgreSQL connection pool exhausted during nightly ETL job",
+    "category": "Data/DB",
+    "severity": "Critical",
+    "description": "Around 02:00 UTC, API endpoints start timing out with 503 while the nightly analytics import runs.",
+    "log": "sqlalchemy.exc.TimeoutError: QueuePool limit of size 10 overflow 20 reached, connection timed out, timeout 30.00"
+  },
+  {
+    "id": "BUG-105",
+    "title": "Staging environment fails to load TLS certificate after auto-renewal",
+    "category": "Environment",
+    "severity": "High",
+    "description": "All HTTPS requests to staging-api.internal fail with SSL handshake error since Monday morning.",
+    "log": "nginx: [emerg] SSL_CTX_use_PrivateKey_file('/etc/ssl/private/staging.key') failed: key values mismatch"
+  },
+  {
+    "id": "BUG-106",
+    "title": "CAN bus telemetry parser drops frames with extended 29-bit ID",
+    "category": "Data/DB",
+    "severity": "High",
+    "description": "Frames using 29-bit extended identifiers are silently ignored during ingestion from the diagnostic logger.",
+    "log": "ValueError: Invalid arbitration_id 0x18DAF110 for standard 11-bit frame format in parser.py:42"
+  },
+  {
+    "id": "BUG-107",
+    "title": "CSV upload rejects valid UTF-8 files with BOM header",
+    "category": "API/Backend",
+    "severity": "Medium",
+    "description": "Files exported from Excel on Windows fail validation with 'Missing required column: id' even though the column exists.",
+    "log": "KeyError: 'id' (actual header parsed: '\\ufeffid')"
+  },
+  {
+    "id": "BUG-108",
+    "title": "Duplicate push notifications sent on retry after slow ACK",
+    "category": "API/Backend",
+    "severity": "Medium",
+    "description": "Users occasionally receive the same alert notification 2-3 times within 10 seconds when mobile network latency is high.",
+    "log": "NotificationWorker: ACK timeout after 2000ms, retrying message_id=9f81c (no idempotency key checked)"
+  },
+  {
+    "id": "BUG-109",
+    "title": "Dark mode text contrast unreadable on warning banners",
+    "category": "UI",
+    "severity": "Low",
+    "description": "Yellow warning text on a light gray background inside the settings modal cannot be read when Dark Mode is enabled.",
+    "log": "UI audit: contrast ratio 1.8:1 (below WCAG AA 4.5:1) on .banner-warning"
+  },
+  {
+    "id": "BUG-110",
+    "title": "Session logout triggered randomly after app resumes from sleep",
+    "category": "API/Backend",
+    "severity": "High",
+    "description": "Leaving the browser tab or mobile app inactive for ~40 minutes forces re-login on the next API call instead of refreshing silently.",
+    "log": "401 Unauthorized on /api/v1/auth/refresh: token expired before client rotation"
+  }
+]

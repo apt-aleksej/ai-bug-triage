@@ -1,5 +1,7 @@
 # 🐞 AI Bug Triage & Duplicate Detection
 
+![Run Tests](https://github.com/apt-aleksej/ai-bug-triage/actions/workflows/tests.yml/badge.svg)
+
 An automated QA & Defect Management tool that analyzes incoming bug reports, proposes root-cause hypotheses and reproduction steps, and detects potential duplicates using semantic vector search.
 
 Built with **Python**, **Google Gemini API (`google-genai`)**, **Pydantic**, **Streamlit**, and pure-Python **cosine similarity**.

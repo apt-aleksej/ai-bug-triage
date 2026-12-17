@@ -1,8 +1,8 @@
 import streamlit as st
 from src.llm_analyzer import analyze_bug
-from src.vector_store import find_similar_bugs, add_bug
+from src.vector_store import find_similar_bugs, add_bug, load_store
 
-# 1. Широкий макет на весь экран
+# 1. Wide layout for single-screen display
 st.set_page_config(
     page_title="AI Bug Triage & Duplicate Detection",
     page_icon="🐞",
@@ -10,7 +10,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# 2. Компактные отступы, чтобы всё помещалось в один экран
+# 2. Compact spacing so all elements fit on a single screen
 st.markdown(
     """
     <style>
@@ -30,7 +30,7 @@ st.markdown(
 
 st.title("🐞 AI Bug Triage & Duplicate Detection")
 
-# 3. Две колонки: слева ввод, справа результат
+# 3. Two-column layout: input on the left, results on the right
 col_left, col_right = st.columns([1, 1.35], gap="large")
 
 with col_left:
@@ -72,13 +72,13 @@ with col_right:
     if "last_result" in st.session_state:
         analysis, duplicates, saved_title, saved_desc = st.session_state["last_result"]
 
-        # Верхняя строка: ключевые метрики в одну линию
+        # Top row: key triage metrics in one line
         m1, m2, m3 = st.columns(3)
         m1.metric("Severity", getattr(analysis, "severity", "N/A"))
         m2.metric("Category", getattr(analysis, "category", "N/A"))
         m3.metric("Suggested Owner", getattr(analysis, "suggested_owner", "N/A"))
 
-        # Компактные детали анализа
+        # Compact analysis details
         st.markdown(f"**Summary:** {getattr(analysis, 'summary', '')}")
         st.markdown(
             f"**Root Cause Hypothesis:** {getattr(analysis, 'root_cause_hypothesis', '')}"
@@ -94,7 +94,7 @@ with col_right:
                 for i, step in enumerate(steps, 1):
                     st.markdown(f"{i}. {step}")
 
-        # Таблица дубликатов (ручной Markdown — без конфликтов pandas)
+        # Duplicate table (pure Markdown to avoid pandas dependency conflicts)
         st.subheader("🔍 Potential Duplicates")
         if duplicates:
             rows = ["| ID | Title | Similarity | Status |", "|---|---|---|---|"]
@@ -120,10 +120,22 @@ with col_right:
 
         if st.button("💾 Save Ticket to Local Store", use_container_width=True):
             try:
-                new_id = add_bug(
+                store = load_store()
+                existing_nums = [
+                    int(item["id"].split("-")[1])
+                    for item in store
+                    if item.get("id", "").startswith("BUG-")
+                    and item["id"].split("-")[1].isdigit()
+                ]
+                next_num = max(existing_nums, default=100) + 1
+                new_id = f"BUG-{next_num}"
+
+                add_bug(
+                    bug_id=new_id,
                     title=saved_title,
                     description=saved_desc,
                     category=getattr(analysis, "category", "General"),
+                    severity=getattr(analysis, "severity", "Medium"),
                 )
                 st.success(f"Saved as `{new_id}`!")
             except Exception as e:
